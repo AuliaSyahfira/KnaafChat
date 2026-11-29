@@ -23,7 +23,7 @@ let sharedCryptoKey = null;
 let reconnectTimer = null;
 let countdownTimer = null;
 
-// Tampilkan / sembunyikan pengaturan kapasitas berdasarkan jenis room
+// Tampilkan / sembunyikan dropdown kapasitas berdasarkan jenis room
 roomType.onchange = () => {
     if (roomType.value === "group") {
         maxUsersWrapper.classList.remove("hidden");

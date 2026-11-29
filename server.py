@@ -36,9 +36,27 @@ async def broadcast(room_type, room_id, data):
         return
 
     for member in list(room["members"].values()):
-        ws = member["ws"]
-        if not ws.closed:
-            await send_json(ws, data)
+        target_ws = member["ws"]
+        if not target_ws.closed:
+            await send_json(target_ws, data)
+
+
+def leave_current_room(ws):
+    info = clients.get(ws)
+    if not info:
+        return None
+
+    room_type = info["room_type"]
+    room_id = info["room_id"]
+    username = info["username"]
+
+    room = rooms[room_type].get(room_id)
+    if room:
+        room["members"].pop(id(ws), None)
+        if not room["members"]:
+            rooms[room_type].pop(room_id, None)
+        return (room_type, room_id, username, room.get("limit", 2))
+    return None
 
 
 async def websocket_handler(request):
@@ -76,10 +94,8 @@ async def websocket_handler(request):
 
             action = data.get("action")
 
-            # Mengambil PIN aktif & sisa waktu global
             if action == "get_pin":
                 room_type = data.get("room_type")
-
                 if not is_room_type(room_type):
                     continue
 
@@ -89,7 +105,6 @@ async def websocket_handler(request):
                     "remaining": pin_manager.remaining_time(room_type)
                 })
 
-            # Masuk ke room dengan kapasitas dinamis (2 - 10 orang)
             elif action == "join":
                 room_type = data.get("room_type")
                 room_id = str(data.get("room_id", "")).strip()[:32]
@@ -103,12 +118,17 @@ async def websocket_handler(request):
                     })
                     continue
 
+                # Bersihkan sesi lama jika client mencoba masuk lagi untuk mencegah error "sudah berada di room"
                 if joined_room:
-                    await send_json(ws, {
-                        "type": "error",
-                        "message": "Kamu sudah berada di room."
-                    })
-                    continue
+                    old_info = leave_current_room(ws)
+                    if old_info:
+                        rt, rid, uname, lim = old_info
+                        await broadcast(rt, rid, {
+                            "type": "system",
+                            "message": f"{uname} keluar."
+                        })
+                    joined_room = None
+                    clients.pop(ws, None)
 
                 if not pin_manager.verify_pin(room_type, submitted_pin):
                     await send_json(ws, {
@@ -117,14 +137,14 @@ async def websocket_handler(request):
                     })
                     continue
 
-                # Validasi kapasitas dari input pengguna (khusus group)
+                # Kapasitas room: private selalu 2, group dipilih admin (2 - 10)
                 if room_type == "private":
                     requested_limit = 2
                 else:
                     try:
-                        requested_limit = int(data.get("max_users", 5))
+                        requested_limit = int(data.get("max_users", 3))
                     except (ValueError, TypeError):
-                        requested_limit = 5
+                        requested_limit = 3
 
                     if requested_limit < 2 or requested_limit > 10:
                         await send_json(ws, {
@@ -133,7 +153,7 @@ async def websocket_handler(request):
                         })
                         continue
 
-                # Buat room baru jika belum ada & kunci batas kapasitas dari pembuat pertama
+                # Buat room baru jika belum ada & kunci batas kapasitas dari admin pertama
                 if room_id not in rooms[room_type]:
                     rooms[room_type][room_id] = {
                         "limit": requested_limit,
@@ -179,7 +199,6 @@ async def websocket_handler(request):
                     "message": f"{username} bergabung ({current_count}/{limit} pengguna)."
                 })
 
-            # Meneruskan pesan E2EE
             elif action == "message":
                 if not joined_room:
                     continue
@@ -208,28 +227,26 @@ async def websocket_handler(request):
                 )
 
             elif action == "leave":
+                old_info = leave_current_room(ws)
+                if old_info:
+                    rt, rid, uname, lim = old_info
+                    await broadcast(rt, rid, {
+                        "type": "system",
+                        "message": f"{uname} keluar."
+                    })
+                joined_room = None
+                clients.pop(ws, None)
                 break
 
     finally:
-        info = clients.pop(ws, None)
-
-        if info:
-            room = rooms[info["room_type"]].get(info["room_id"])
-            if room:
-                room["members"].pop(id(ws), None)
-                remaining_members = len(room["members"])
-
-                if remaining_members > 0:
-                    await broadcast(
-                        info["room_type"],
-                        info["room_id"],
-                        {
-                            "type": "system",
-                            "message": f'{info["username"]} keluar ({remaining_members}/{room["limit"]} pengguna).'
-                        }
-                    )
-                else:
-                    rooms[info["room_type"]].pop(info["room_id"], None)
+        old_info = leave_current_room(ws)
+        if old_info:
+            rt, rid, uname, lim = old_info
+            await broadcast(rt, rid, {
+                "type": "system",
+                "message": f"{uname} keluar."
+            })
+        clients.pop(ws, None)
 
     return ws
 
