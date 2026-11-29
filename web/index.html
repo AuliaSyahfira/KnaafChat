@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    
-    <title>KnaafChat</title>
+    <title>KnaafChat - E2EE</title>
     <link rel="stylesheet" href="/style.css">
 </head>
 
@@ -14,80 +14,103 @@
 
         <header>
             <h1>KnaafChat</h1>
-            <p>Private Space. Secure Conversation.</p>
+            <p>Private Space. End-to-End Encrypted.</p>
             <span id="connection">Connecting...</span>
         </header>
 
         <!-- LOBBY -->
-
         <section id="lobby" class="card">
+
             <h2>Welcome to KnaafChat</h2>
-            <p>Masuk ke ruang percakapan privat.</p>
+            <p>Masuk ke ruang percakapan privat terenkripsi.</p>
+
             <input
                 type="text"
                 id="username"
-                placeholder="Nama pengguna">
+                placeholder="Nama pengguna"
+                maxlength="24"
+            >
 
             <select id="roomType">
                 <option value="private">
-                    Private Room (2 Pengguna)
+                    Private Room (Maks. 2 Pengguna)
                 </option>
-
                 <option value="group">
-                    Group Room (5 Pengguna)
+                    Group Room (Maks. 5 Pengguna)
                 </option>
             </select>
 
             <input
                 type="text"
                 id="roomId"
-                placeholder="ID Room">
+                placeholder="ID Room (contoh: kelompok8)"
+                maxlength="32"
+            >
 
             <input
                 type="text"
                 id="pin"
                 placeholder="Masukkan PIN 6 digit"
                 maxlength="6"
-                inputmode="numeric">
+                inputmode="numeric"
+            >
 
-            <button id="getPin">
+            <button type="button" id="getPin">
                 Lihat PIN Aktif
             </button>
 
-            <p id="pinInfo"></p>
+            <!-- Kolom informasi PIN read-only (hanya bisa disalin, tidak bisa diketik) -->
+            <div id="pinInfoBox" class="pin-info-box hidden">
+                <input
+                    type="text"
+                    id="pinDisplay"
+                    readonly
+                    title="Klik untuk menyalin PIN"
+                >
+                <span id="pinCountdown"></span>
+            </div>
 
-            <button id="joinRoom">
+            <button type="button" id="joinRoom">
                 Masuk Room
             </button>
 
             <p id="error"></p>
+
         </section>
 
         <!-- CHAT ROOM -->
         <section id="chatRoom" class="card hidden">
-            <div class="chatHeader">
-                <h2 id="roomTitle">Chat Room</h2>
 
-                <button id="leaveRoom">
+            <div class="chatHeader">
+                <div>
+                    <h2 id="roomTitle">Chat Room</h2>
+                    <span class="e2ee-badge">🔒 E2EE AES-GCM Aktif</span>
+                </div>
+
+                <button type="button" id="leaveRoom">
                     Keluar
                 </button>
             </div>
 
             <div id="messages"></div>
+
             <form id="messageForm">
                 <input
                     type="text"
                     id="messageInput"
-                    placeholder="Tulis pesan..."
-                    autocomplete="off">
-
+                    placeholder="Tulis pesan terenkripsi..."
+                    autocomplete="off"
+                >
                 <button type="submit">
                     Kirim
                 </button>
             </form>
+
         </section>
+
     </main>
 
     <script src="/app.js"></script>
+
 </body>
 </html>
