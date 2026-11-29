@@ -9,12 +9,13 @@ from modules.network_check import check_tailscale
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
 
-pin_manager = PinManager(rotation_seconds=300)  # 5 menit
+pin_manager = PinManager(rotation_seconds=300)  # 5 menit 
 
 rooms = {
     "private": {},
     "group": {}
 }
+
 
 clients = {}
 
