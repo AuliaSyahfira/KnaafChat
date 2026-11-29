@@ -1,5 +1,7 @@
 const username = document.getElementById("username");
 const roomType = document.getElementById("roomType");
+const maxUsersWrapper = document.getElementById("maxUsersWrapper");
+const maxUsers = document.getElementById("maxUsers");
 const roomId = document.getElementById("roomId");
 const pin = document.getElementById("pin");
 
@@ -20,6 +22,15 @@ let currentUsername = "";
 let sharedCryptoKey = null;
 let reconnectTimer = null;
 let countdownTimer = null;
+
+// Tampilkan / sembunyikan pengaturan kapasitas berdasarkan jenis room
+roomType.onchange = () => {
+    if (roomType.value === "group") {
+        maxUsersWrapper.classList.remove("hidden");
+    } else {
+        maxUsersWrapper.classList.add("hidden");
+    }
+};
 
 // --- MODUL KRIPTOGRAFI E2EE (Web Crypto API - AES-GCM 256-bit) ---
 async function deriveRoomKey(rType, rId, rPin) {
@@ -155,7 +166,6 @@ function connect() {
             joined = true;
             currentUsername = data.username;
 
-            // Bentuk kunci E2EE di browser sebelum masuk ruang chat
             sharedCryptoKey = await deriveRoomKey(
                 data.room_type,
                 data.room_id,
@@ -166,12 +176,12 @@ function connect() {
             chatRoom.classList.remove("hidden");
 
             document.getElementById("roomTitle").textContent =
-                `${data.room_type.toUpperCase()} - ${data.room_id}`;
+                `${data.room_type.toUpperCase()} - ${data.room_id} (Maks. ${data.limit})`;
 
             messages.innerHTML = "";
             error.textContent = "";
 
-            addSystem("Berhasil masuk. Pesan dilindungi End-to-End Encryption.");
+            addSystem(`Berhasil masuk. Kapasitas ruang dikunci maksimal ${data.limit} pengguna.`);
         }
 
         if (data.type === "message") {
@@ -216,7 +226,6 @@ function addMessage(name, message, timestamp, isMine) {
     timeSpan.textContent = timestamp || "";
     meta.appendChild(timeSpan);
 
-    // Tanda baca (centang ganda) pada pesan pengirim
     if (isMine) {
         const tickSpan = document.createElement("span");
         tickSpan.className = "ticks";
@@ -260,10 +269,13 @@ document.getElementById("getPin").onclick = () => {
 // Masuk room
 document.getElementById("joinRoom").onclick = () => {
     error.textContent = "";
+    const limitVal = roomType.value === "private" ? 2 : parseInt(maxUsers.value, 10);
+
     send({
         action: "join",
         username: username.value,
         room_type: roomType.value,
+        max_users: limitVal,
         room_id: roomId.value,
         pin: pin.value
     });
