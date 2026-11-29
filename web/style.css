@@ -1,0 +1,268 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #eef3f8;
+    color: #0a2342;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.container {
+    width: 100%;
+    max-width: 460px;
+}
+
+header {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+header h1 {
+    font-size: 32px;
+    color: #0a2342;
+}
+
+header p {
+    color: #64748b;
+    margin: 6px 0;
+}
+
+#connection {
+    font-size: 12px;
+    font-weight: bold;
+    color: #14a99a;
+}
+
+.card {
+    background: white;
+    padding: 24px;
+    border-radius: 16px;
+    box-shadow: 0 8px 30px rgba(10, 35, 66, 0.08);
+}
+
+.card h2 {
+    margin-bottom: 6px;
+}
+
+.card > p {
+    color: #64748b;
+    font-size: 14px;
+    margin-bottom: 14px;
+}
+
+input,
+select {
+    width: 100%;
+    padding: 12px;
+    margin: 7px 0;
+    border: 1px solid #dce4ed;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+input:focus,
+select:focus {
+    outline: none;
+    border-color: #14b8a6;
+}
+
+button {
+    background: #0a2342;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 16px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: background 0.2s;
+}
+
+button:hover {
+    background: #14a99a;
+}
+
+#joinRoom {
+    width: 100%;
+    margin-top: 10px;
+}
+
+#getPin {
+    width: 100%;
+    background: #e6f5f3;
+    color: #087f74;
+    margin-top: 6px;
+}
+
+#getPin:hover {
+    background: #ccebe7;
+}
+
+.pin-info-box {
+    background: #f8fafc;
+    border: 1px dashed #14a99a;
+    border-radius: 8px;
+    padding: 10px;
+    margin-top: 8px;
+    text-align: center;
+}
+
+#pinDisplay {
+    background: transparent;
+    border: none;
+    text-align: center;
+    font-size: 18px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    color: #0a2342;
+    margin: 0;
+    padding: 4px;
+    cursor: pointer;
+    user-select: all;
+}
+
+#pinCountdown {
+    display: block;
+    font-size: 12px;
+    color: #087f74;
+    margin-top: 4px;
+}
+
+#error {
+    color: #dc2626;
+    font-size: 13px;
+    margin-top: 10px;
+    text-align: center;
+}
+
+.hidden {
+    display: none !important;
+}
+
+.chatHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.e2ee-badge {
+    font-size: 11px;
+    color: #087f74;
+    background: #e6f5f3;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-weight: bold;
+}
+
+#messages {
+    height: 360px;
+    overflow-y: auto;
+    background: #f1f5f9;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Bubble Chat Umum */
+.message {
+    max-width: 78%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    line-height: 1.4;
+    position: relative;
+}
+
+/* Bubble Penerima (Kiri) */
+.message.received {
+    align-self: flex-start;
+    background: white;
+    color: #0a2342;
+    border-bottom-left-radius: 2px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+
+.message.received strong {
+    display: block;
+    color: #14a99a;
+    font-size: 11px;
+    margin-bottom: 3px;
+}
+
+/* Bubble Pengirim (Kanan) */
+.message.sent {
+    align-self: flex-end;
+    background: #0a2342;
+    color: white;
+    border-bottom-right-radius: 2px;
+}
+
+.message.sent strong {
+    display: none;
+}
+
+/* Waktu & Tanda Baca */
+.meta {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    margin-top: 4px;
+    opacity: 0.75;
+}
+
+.message.sent .meta {
+    color: #cbd5e1;
+}
+
+.message.received .meta {
+    color: #64748b;
+}
+
+.ticks {
+    color: #2dd4bf;
+    font-weight: bold;
+    letter-spacing: -1px;
+}
+
+.system {
+    align-self: center;
+    text-align: center;
+    font-size: 11px;
+    color: #64748b;
+    background: #e2e8f0;
+    padding: 4px 10px;
+    border-radius: 12px;
+    margin: 4px 0;
+}
+
+#messageForm {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+#messageInput {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+#messageForm button {
+    margin: 0;
+}
