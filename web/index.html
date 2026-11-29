@@ -40,16 +40,19 @@
                 </option>
             </select>
 
-            <!-- Input kapasitas khusus Group Room -->
+            <!-- Dropdown pilihan kapasitas kustom khusus Group Room (2 - 10 orang) -->
             <div id="maxUsersWrapper" class="hidden">
-                <input
-                    type="number"
-                    id="maxUsers"
-                    placeholder="Kapasitas maksimal anggota (2 - 10)"
-                    min="2"
-                    max="10"
-                    value="3"
-                >
+                <select id="maxUsers">
+                    <option value="2">Kapasitas Room: 2 Orang</option>
+                    <option value="3" selected>Kapasitas Room: 3 Orang</option>
+                    <option value="4">Kapasitas Room: 4 Orang</option>
+                    <option value="5">Kapasitas Room: 5 Orang</option>
+                    <option value="6">Kapasitas Room: 6 Orang</option>
+                    <option value="7">Kapasitas Room: 7 Orang</option>
+                    <option value="8">Kapasitas Room: 8 Orang</option>
+                    <option value="9">Kapasitas Room: 9 Orang</option>
+                    <option value="10">Kapasitas Room: 10 Orang</option>
+                </select>
             </div>
 
             <input

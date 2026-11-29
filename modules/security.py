@@ -20,13 +20,9 @@ class PinManager:
     def create_pin(self):
         return f"{secrets.randbelow(1000000):06d}"
 
-    def start_timer_if_needed(self, room_type):
-        if self.created_at[room_type] is None:
-            self.created_at[room_type] = time.time()
-
     def rotate_pin(self, room_type):
         self.rooms[room_type] = self.create_pin()
-        self.created_at[room_type] = None  # Reset timer sampai pengguna pertama masuk lagi
+        self.created_at[room_type] = None  # Timer reset sampai ada user baru yang join dengan PIN baru
 
     def check_rotation(self, room_type):
         if self.created_at[room_type] is not None:
@@ -35,6 +31,7 @@ class PinManager:
                 self.rotate_pin(room_type)
 
     def get_pin(self, room_type):
+        # Memeriksa rotasi tanpa memulai timer (timer hanya mulai saat user benar-benar masuk)
         self.check_rotation(room_type)
         return self.rooms[room_type]
 
@@ -46,9 +43,9 @@ class PinManager:
             str(submitted_pin).encode("utf-8")
         )
 
-        # Mulai hitung mundur global begitu pengguna pertama berhasil masuk
-        if is_valid:
-            self.start_timer_if_needed(room_type)
+        # Timer HANYA mulai menghitung mundur begitu PIN berhasil diverifikasi (user masuk room)
+        if is_valid and self.created_at[room_type] is None:
+            self.created_at[room_type] = time.time()
 
         return is_valid
 
@@ -56,7 +53,7 @@ class PinManager:
         self.check_rotation(room_type)
 
         if self.created_at[room_type] is None:
-            return self.rotation_seconds
+            return self.rotation_seconds  # Belum ada yang masuk, waktu masih utuh (5 menit)
 
         elapsed = time.time() - self.created_at[room_type]
         return max(0, int(self.rotation_seconds - elapsed))
