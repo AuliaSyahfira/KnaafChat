@@ -33,12 +33,24 @@
 
             <select id="roomType">
                 <option value="private">
-                    Private Room (Maks. 2 Pengguna)
+                    Private Room (2 Pengguna)
                 </option>
                 <option value="group">
-                    Group Room (Maks. 5 Pengguna)
+                    Group Room (Kustom 2 - 10 Pengguna)
                 </option>
             </select>
+
+            <!-- Input kapasitas khusus Group Room -->
+            <div id="maxUsersWrapper" class="hidden">
+                <input
+                    type="number"
+                    id="maxUsers"
+                    placeholder="Kapasitas maksimal anggota (2 - 10)"
+                    min="2"
+                    max="10"
+                    value="3"
+                >
+            </div>
 
             <input
                 type="text"
