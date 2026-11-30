@@ -1,20 +1,28 @@
-const username = document.getElementById("username");
-const roomType = document.getElementById("roomType");
-const maxUsersWrapper = document.getElementById("maxUsersWrapper");
-const maxUsers = document.getElementById("maxUsers");
-const roomId = document.getElementById("roomId");
-const pin = document.getElementById("pin");
+const tabCreateBtn = document.getElementById("tabCreateBtn");
+const tabJoinBtn = document.getElementById("tabJoinBtn");
+const createRoomForm = document.getElementById("createRoomForm");
+const joinRoomForm = document.getElementById("joinRoomForm");
+
+const createUsername = document.getElementById("createUsername");
+const createRoomId = document.getElementById("createRoomId");
+const createMaxUsers = document.getElementById("createMaxUsers");
+const createPin = document.getElementById("createPin");
+const generatePinBtn = document.getElementById("generatePin");
+const createPinInfoBox = document.getElementById("createPinInfoBox");
+const createPinDisplay = document.getElementById("createPinDisplay");
+const createPinCountdown = document.getElementById("createPinCountdown");
+const submitCreateRoom = document.getElementById("submitCreateRoom");
+
+const joinUsername = document.getElementById("joinUsername");
+const joinRoomId = document.getElementById("joinRoomId");
+const joinPin = document.getElementById("joinPin");
+const submitJoinRoom = document.getElementById("submitJoinRoom");
 
 const lobby = document.getElementById("lobby");
 const chatRoom = document.getElementById("chatRoom");
-
 const messages = document.getElementById("messages");
 const error = document.getElementById("error");
 const connection = document.getElementById("connection");
-
-const pinInfoBox = document.getElementById("pinInfoBox");
-const pinDisplay = document.getElementById("pinDisplay");
-const pinCountdown = document.getElementById("pinCountdown");
 
 let socket = null;
 let joined = false;
@@ -23,21 +31,29 @@ let sharedCryptoKey = null;
 let reconnectTimer = null;
 let countdownTimer = null;
 
-// Tampilkan / sembunyikan dropdown kapasitas berdasarkan jenis room
-roomType.onchange = () => {
-    if (roomType.value === "group") {
-        maxUsersWrapper.classList.remove("hidden");
-    } else {
-        maxUsersWrapper.classList.add("hidden");
-    }
+// Tab Switching
+tabCreateBtn.onclick = () => {
+    tabCreateBtn.classList.add("active");
+    tabJoinBtn.classList.remove("active");
+    createRoomForm.classList.remove("hidden");
+    joinRoomForm.classList.add("hidden");
+    error.textContent = "";
 };
 
-// --- MODUL KRIPTOGRAFI E2EE (Web Crypto API - AES-GCM 256-bit) ---
-async function deriveRoomKey(rType, rId, rPin) {
+tabJoinBtn.onclick = () => {
+    tabJoinBtn.classList.add("active");
+    tabCreateBtn.classList.remove("active");
+    joinRoomForm.classList.remove("hidden");
+    createRoomForm.classList.add("hidden");
+    error.textContent = "";
+};
+
+// --- E2EE (Web Crypto API) ---
+async function deriveRoomKey(rId, rPin) {
     const encoder = new TextEncoder();
     const keyMaterial = await crypto.subtle.importKey(
         "raw",
-        encoder.encode(`${rType}:${rId}:${rPin}`),
+        encoder.encode(`${rId}:${rPin}`),
         { name: "PBKDF2" },
         false,
         ["deriveKey"]
@@ -89,7 +105,7 @@ async function decryptMessage(ciphertextB64, ivB64) {
     }
 }
 
-// --- TIMER COUNTDOWN PIN ---
+// --- TIMER PIN ---
 function startPinCountdown(secondsRemaining) {
     clearInterval(countdownTimer);
     let remaining = secondsRemaining;
@@ -97,7 +113,7 @@ function startPinCountdown(secondsRemaining) {
     const updateText = () => {
         const mins = Math.floor(remaining / 60);
         const secs = remaining % 60;
-        pinCountdown.textContent = `Berlaku ${mins}m ${secs < 10 ? "0" : ""}${secs}d lagi`;
+        createPinCountdown.textContent = `Berlaku ${mins}m ${secs < 10 ? "0" : ""}${secs}d lagi`;
     };
 
     updateText();
@@ -106,20 +122,19 @@ function startPinCountdown(secondsRemaining) {
         remaining--;
         if (remaining <= 0) {
             clearInterval(countdownTimer);
-            pinCountdown.textContent = "PIN kedaluwarsa. Klik Lihat PIN Aktif lagi.";
+            createPinCountdown.textContent = "PIN kedaluwarsa. Generate PIN baru.";
         } else {
             updateText();
         }
     }, 1000);
 }
 
-// --- KONEKSI WEBSOCKET ---
+// --- WEBSOCKET ---
 function connect() {
     clearTimeout(reconnectTimer);
 
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const ws = new WebSocket(`${protocol}//${location.host}/ws`);
-
     socket = ws;
 
     ws.onopen = () => {
@@ -136,7 +151,7 @@ function connect() {
             sharedCryptoKey = null;
             chatRoom.classList.add("hidden");
             lobby.classList.remove("hidden");
-            error.textContent = "Koneksi terputus. Silakan masuk kembali.";
+            error.textContent = "Koneksi terputus.";
         }
 
         reconnectTimer = setTimeout(connect, 2000);
@@ -157,8 +172,9 @@ function connect() {
         }
 
         if (data.type === "pin_info") {
-            pinInfoBox.classList.remove("hidden");
-            pinDisplay.value = data.pin;
+            createPinInfoBox.classList.remove("hidden");
+            createPinDisplay.value = data.pin;
+            createPin.value = data.pin; // otomatis isi kolom pin
             startPinCountdown(data.remaining);
         }
 
@@ -166,22 +182,21 @@ function connect() {
             joined = true;
             currentUsername = data.username;
 
+            const activePin = createRoomForm.classList.contains("hidden") ? joinPin.value.trim() : createPin.value.trim();
+
             sharedCryptoKey = await deriveRoomKey(
-                data.room_type,
                 data.room_id,
-                pin.value.trim()
+                activePin
             );
 
             lobby.classList.add("hidden");
             chatRoom.classList.remove("hidden");
 
-            document.getElementById("roomTitle").textContent =
-                `${data.room_type.toUpperCase()} - ${data.room_id} (Maks. ${data.limit})`;
-
+            document.getElementById("roomTitle").textContent = `Room: ${data.room_id} (Maks. ${data.limit})`;
             messages.innerHTML = "";
             error.textContent = "";
 
-            addSystem(`Berhasil masuk. Kapasitas ruang dikunci maksimal ${data.limit} pengguna.`);
+            addSystem(`Berhasil masuk ke room ${data.room_id}. Terlindungi E2EE.`);
         }
 
         if (data.type === "message") {
@@ -204,7 +219,6 @@ function send(data) {
     }
 }
 
-// --- TAMPILAN BUBBLE CHAT ---
 function addMessage(name, message, timestamp, isMine) {
     const item = document.createElement("div");
     item.className = `message ${isMine ? "sent" : "received"}`;
@@ -246,52 +260,58 @@ function addSystem(message) {
     messages.scrollTop = messages.scrollHeight;
 }
 
-// Klik kotak PIN untuk otomatis menyalin ke clipboard
-pinDisplay.onclick = () => {
-    pinDisplay.select();
-    navigator.clipboard.writeText(pinDisplay.value);
-    const oldText = pinCountdown.textContent;
-    pinCountdown.textContent = "PIN berhasil disalin!";
-    setTimeout(() => {
-        pinCountdown.textContent = oldText;
-    }, 1500);
+// Copy PIN
+createPinDisplay.onclick = () => {
+    createPinDisplay.select();
+    navigator.clipboard.writeText(createPinDisplay.value);
+    const oldText = createPinCountdown.textContent;
+    createPinCountdown.textContent = "PIN berhasil disalin!";
+    setTimeout(() => { createPinCountdown.textContent = oldText; }, 1500);
 };
 
-// Meminta PIN aktif
-document.getElementById("getPin").onclick = () => {
+// Generate PIN
+generatePinBtn.onclick = () => {
     error.textContent = "";
     send({
         action: "get_pin",
-        room_type: roomType.value
+        room_id: createRoomId.value.trim()
     });
 };
 
-// Masuk room
-document.getElementById("joinRoom").onclick = () => {
+// Buat Room Baru
+submitCreateRoom.onclick = () => {
     error.textContent = "";
-    const limitVal = roomType.value === "private" ? 2 : parseInt(maxUsers.value, 10);
-
     send({
         action: "join",
-        username: username.value,
-        room_type: roomType.value,
-        max_users: limitVal,
-        room_id: roomId.value,
-        pin: pin.value
+        is_creator: true,
+        username: createUsername.value.trim(),
+        room_id: createRoomId.value.trim(),
+        max_users: parseInt(createMaxUsers.value, 10),
+        pin: createPin.value.trim()
     });
 };
 
-// Mengirim pesan (dienkripsi E2EE dulu di browser)
+// Masuk Room Orang Lain
+submitJoinRoom.onclick = () => {
+    error.textContent = "";
+    send({
+        action: "join",
+        is_creator: false,
+        username: joinUsername.value.trim(),
+        room_id: joinRoomId.value.trim(),
+        pin: joinPin.value.trim()
+    });
+};
+
+// Kirim Pesan E2EE
 document.getElementById("messageForm").onsubmit = async (event) => {
     event.preventDefault();
-
     const input = document.getElementById("messageInput");
     const plainText = input.value.trim();
 
     if (!plainText || !joined || !sharedCryptoKey) return;
 
     const encrypted = await encryptMessage(plainText);
-
     send({
         action: "message",
         ciphertext: encrypted.ciphertext,
@@ -301,7 +321,7 @@ document.getElementById("messageForm").onsubmit = async (event) => {
     input.value = "";
 };
 
-// Keluar room
+// Keluar Room
 document.getElementById("leaveRoom").onclick = () => {
     if (socket && socket.readyState === WebSocket.OPEN) {
         send({ action: "leave" });
@@ -312,7 +332,6 @@ document.getElementById("leaveRoom").onclick = () => {
     sharedCryptoKey = null;
     chatRoom.classList.add("hidden");
     lobby.classList.remove("hidden");
-
     connect();
 };
 
