@@ -255,7 +255,10 @@ input:focus {
 }
 
 .message.sent strong {
-    display: none;
+    display: block;
+    color: #5eead4;
+    font-size: 11px;
+    margin-bottom: 3px;
 }
 
 .meta {
@@ -274,12 +277,6 @@ input:focus {
 
 .message.received .meta {
     color: #64748b;
-}
-
-.ticks {
-    color: #2dd4bf;
-    font-weight: bold;
-    letter-spacing: -1px;
 }
 
 .system {

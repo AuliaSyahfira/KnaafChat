@@ -1,4 +1,5 @@
 import json
+import uuid
 from datetime import datetime
 from pathlib import Path
 from aiohttp import web, WSMsgType
@@ -26,7 +27,7 @@ async def broadcast(room_id, data):
     if not room:
         return
 
-    for member in list(room["members"].values()):
+    for member_id, member in list(room["members"].items()):
         target_ws = member["ws"]
         if not target_ws.closed:
             await send_json(target_ws, data)
@@ -42,7 +43,7 @@ def leave_current_room(ws):
 
     room = rooms.get(room_id)
     if room:
-        room["members"].pop(id(ws), None)
+        room["members"].pop(info["client_id"], None)
         if not room["members"]:
             rooms.pop(room_id, None)
         return (room_id, username)
@@ -62,6 +63,7 @@ async def websocket_handler(request):
         await ws.close()
         return ws
 
+    client_id = str(uuid.uuid4())
     joined_room_id = None
 
     try:
@@ -111,7 +113,6 @@ async def websocket_handler(request):
                     joined_room_id = None
                     clients.pop(ws, None)
 
-                # Jika room belum ada sama sekali, user pertama bertindak sebagai creator
                 if room_id not in rooms:
                     if is_creator:
                         try:
@@ -138,30 +139,29 @@ async def websocket_handler(request):
 
                 room = rooms[room_id]
 
-                # Validasi PIN 6 digit
                 if not pin_manager.verify_pin(room_id, submitted_pin):
                     await send_json(ws, {"type": "error", "message": "PIN salah atau sudah kedaluwarsa."})
                     continue
 
-                # Validasi Kata Sandi Room (Passphrase)
                 if room.get("passphrase") and room["passphrase"] != submitted_pass:
                     await send_json(ws, {"type": "error", "message": "Kata sandi room salah!"})
                     continue
 
                 limit = room["limit"]
 
-                if len(room["members"]) >= limit and id(ws) not in room["members"]:
+                if len(room["members"]) >= limit and client_id not in room["members"]:
                     await send_json(ws, {"type": "error", "message": f"Room sudah penuh (maksimal {limit} pengguna)."})
                     continue
 
-                room["members"][id(ws)] = {
+                room["members"][client_id] = {
                     "ws": ws,
                     "username": username
                 }
 
                 clients[ws] = {
                     "room_id": room_id,
-                    "username": username
+                    "username": username,
+                    "client_id": client_id
                 }
 
                 joined_room_id = room_id
@@ -170,6 +170,7 @@ async def websocket_handler(request):
                 await send_json(ws, {
                     "type": "joined",
                     "room_id": room_id,
+                    "client_id": client_id,
                     "username": username,
                     "limit": limit,
                     "remaining": pin_manager.remaining_time(room_id)
@@ -197,6 +198,7 @@ async def websocket_handler(request):
                     info["room_id"],
                     {
                         "type": "message",
+                        "sender_id": info["client_id"],
                         "username": info["username"],
                         "ciphertext": ciphertext,
                         "iv": iv,
