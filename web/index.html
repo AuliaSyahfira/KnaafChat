@@ -22,72 +22,49 @@
         <section id="lobby" class="card">
 
             <h2>Welcome to KnaafChat</h2>
-            <p>Masuk ke ruang percakapan privat terenkripsi.</p>
+            <p>Pilih mode untuk mulai percakapan terenkripsi.</p>
 
-            <input
-                type="text"
-                id="username"
-                placeholder="Nama pengguna"
-                maxlength="24"
-            >
-
-            <select id="roomType">
-                <option value="private">
-                    Private Room (2 Pengguna)
-                </option>
-                <option value="group">
-                    Group Room (Kustom 2 - 10 Pengguna)
-                </option>
-            </select>
-
-            <!-- Dropdown pilihan kapasitas kustom khusus Group Room (2 - 10 orang) -->
-            <div id="maxUsersWrapper" class="hidden">
-                <select id="maxUsers">
-                    <option value="2">Kapasitas Room: 2 Orang</option>
-                    <option value="3" selected>Kapasitas Room: 3 Orang</option>
-                    <option value="4">Kapasitas Room: 4 Orang</option>
-                    <option value="5">Kapasitas Room: 5 Orang</option>
-                    <option value="6">Kapasitas Room: 6 Orang</option>
-                    <option value="7">Kapasitas Room: 7 Orang</option>
-                    <option value="8">Kapasitas Room: 8 Orang</option>
-                    <option value="9">Kapasitas Room: 9 Orang</option>
-                    <option value="10">Kapasitas Room: 10 Orang</option>
-                </select>
+            <!-- TAB NAVIGASI -->
+            <div class="tab-buttons">
+                <button type="button" id="tabCreateBtn" class="tab-btn active">Buat Room Baru</button>
+                <button type="button" id="tabJoinBtn" class="tab-btn">Masuk ke Room</button>
             </div>
 
-            <input
-                type="text"
-                id="roomId"
-                placeholder="ID Room (contoh: kelompok8)"
-                maxlength="32"
-            >
+            <!-- FORM 1: BUAT ROOM BARU (ADMIN) -->
+            <div id="createRoomForm" class="tab-content">
+                <input type="text" id="createUsername" placeholder="Nama pengguna" maxlength="24">
+                
+                <input type="text" id="createRoomId" placeholder="Nama / ID Room (contoh: kelompok8)" maxlength="32">
+                
+                <!-- Kolom input ketik manual kapasitas (2 - 10) -->
+                <div class="input-group-label">
+                    <label for="createMaxUsers">Kapasitas Maksimal Pengguna (2 - 10):</label>
+                    <input type="number" id="createMaxUsers" min="2" max="10" value="3">
+                </div>
 
-            <input
-                type="text"
-                id="pin"
-                placeholder="Masukkan PIN 6 digit"
-                maxlength="6"
-                inputmode="numeric"
-            >
+                <div class="pin-row">
+                    <input type="text" id="createPin" placeholder="PIN 6 digit" maxlength="6" inputmode="numeric">
+                    <button type="button" id="generatePin">Generate PIN</button>
+                </div>
 
-            <button type="button" id="getPin">
-                Lihat PIN Aktif
-            </button>
+                <div id="createPinInfoBox" class="pin-info-box hidden">
+                    <input type="text" id="createPinDisplay" readonly title="Klik untuk menyalin PIN">
+                    <span id="createPinCountdown"></span>
+                </div>
 
-            <!-- Kolom informasi PIN read-only (hanya bisa disalin, tidak bisa diketik) -->
-            <div id="pinInfoBox" class="pin-info-box hidden">
-                <input
-                    type="text"
-                    id="pinDisplay"
-                    readonly
-                    title="Klik untuk menyalin PIN"
-                >
-                <span id="pinCountdown"></span>
+                <button type="button" id="submitCreateRoom" class="primary-btn">Buat & Masuk Room</button>
             </div>
 
-            <button type="button" id="joinRoom">
-                Masuk Room
-            </button>
+            <!-- FORM 2: MASUK KE ROOM ORANG LAIN -->
+            <div id="joinRoomForm" class="tab-content hidden">
+                <input type="text" id="joinUsername" placeholder="Nama pengguna" maxlength="24">
+                
+                <input type="text" id="joinRoomId" placeholder="ID Room tujuan" maxlength="32">
+                
+                <input type="text" id="joinPin" placeholder="Masukkan PIN 6 digit" maxlength="6" inputmode="numeric">
+
+                <button type="button" id="submitJoinRoom" class="primary-btn">Masuk Room</button>
+            </div>
 
             <p id="error"></p>
 
@@ -102,23 +79,14 @@
                     <span class="e2ee-badge">🔒 E2EE AES-GCM Aktif</span>
                 </div>
 
-                <button type="button" id="leaveRoom">
-                    Keluar
-                </button>
+                <button type="button" id="leaveRoom">Keluar</button>
             </div>
 
             <div id="messages"></div>
 
             <form id="messageForm">
-                <input
-                    type="text"
-                    id="messageInput"
-                    placeholder="Tulis pesan terenkripsi..."
-                    autocomplete="off"
-                >
-                <button type="submit">
-                    Kirim
-                </button>
+                <input type="text" id="messageInput" placeholder="Tulis pesan terenkripsi..." autocomplete="off">
+                <button type="submit">Kirim</button>
             </form>
 
         </section>

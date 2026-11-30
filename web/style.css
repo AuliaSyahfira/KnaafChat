@@ -58,8 +58,68 @@ header p {
     margin-bottom: 14px;
 }
 
-input,
-select {
+/* Tab Navigasi */
+.tab-buttons {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.tab-btn {
+    flex: 1;
+    background: #e2e8f0;
+    color: #475569;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.tab-btn.active {
+    background: #0a2342;
+    color: white;
+}
+
+.input-group-label {
+    text-align: left;
+    margin: 8px 0;
+}
+
+.input-group-label label {
+    font-size: 12px;
+    color: #64748b;
+    font-weight: bold;
+    display: block;
+    margin-bottom: 4px;
+}
+
+.pin-row {
+    display: flex;
+    gap: 8px;
+}
+
+.pin-row input {
+    flex: 1;
+    margin: 0;
+}
+
+.pin-row button {
+    background: #e6f5f3;
+    color: #087f74;
+    border: none;
+    border-radius: 8px;
+    padding: 0 12px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.pin-row button:hover {
+    background: #ccebe7;
+}
+
+input {
     width: 100%;
     padding: 12px;
     margin: 7px 0;
@@ -68,13 +128,13 @@ select {
     font-size: 14px;
 }
 
-input:focus,
-select:focus {
+input:focus {
     outline: none;
     border-color: #14b8a6;
 }
 
-button {
+.primary-btn {
+    width: 100%;
     background: #0a2342;
     color: white;
     border: none;
@@ -82,27 +142,12 @@ button {
     padding: 12px 16px;
     cursor: pointer;
     font-weight: bold;
+    margin-top: 10px;
     transition: background 0.2s;
 }
 
-button:hover {
+.primary-btn:hover {
     background: #14a99a;
-}
-
-#joinRoom {
-    width: 100%;
-    margin-top: 10px;
-}
-
-#getPin {
-    width: 100%;
-    background: #e6f5f3;
-    color: #087f74;
-    margin-top: 6px;
-}
-
-#getPin:hover {
-    background: #ccebe7;
 }
 
 .pin-info-box {
@@ -114,7 +159,7 @@ button:hover {
     text-align: center;
 }
 
-#pinDisplay {
+#createPinDisplay {
     background: transparent;
     border: none;
     text-align: center;
@@ -128,7 +173,7 @@ button:hover {
     user-select: all;
 }
 
-#pinCountdown {
+#createPinCountdown {
     display: block;
     font-size: 12px;
     color: #087f74;
@@ -176,7 +221,7 @@ button:hover {
     gap: 8px;
 }
 
-/* Bubble Chat Umum */
+/* Bubble Chat */
 .message {
     max-width: 78%;
     padding: 10px 12px;
@@ -187,7 +232,6 @@ button:hover {
     position: relative;
 }
 
-/* Bubble Penerima (Kiri) */
 .message.received {
     align-self: flex-start;
     background: white;
@@ -203,7 +247,6 @@ button:hover {
     margin-bottom: 3px;
 }
 
-/* Bubble Pengirim (Kanan) */
 .message.sent {
     align-self: flex-end;
     background: #0a2342;
@@ -215,7 +258,6 @@ button:hover {
     display: none;
 }
 
-/* Waktu & Tanda Baca */
 .meta {
     display: flex;
     justify-content: flex-end;
@@ -265,4 +307,25 @@ button:hover {
 
 #messageForm button {
     margin: 0;
+    background: #0a2342;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#messageForm button:hover {
+    background: #14a99a;
+}
+
+#leaveRoom {
+    background: #0a2342;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-weight: bold;
+    cursor: pointer;
 }
