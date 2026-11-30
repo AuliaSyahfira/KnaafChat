@@ -157,11 +157,22 @@ vite.config.ts.timestamp-*
 .nx/migrate-runs
 
 # Python (from AI)
+ # Python bytecode & cache
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+
+# Virtual environments
 .venv/
 venv/
+env/
+
+# Environment variables & logs
 .env
-.idea/
+*.log
+
+# IDE & OS files
 .vscode/
+.idea/
 .DS_Store
+Thumbs.db

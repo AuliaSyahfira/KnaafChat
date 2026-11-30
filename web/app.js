@@ -1,55 +1,98 @@
-const tabCreateBtn = document.getElementById("tabCreateBtn");
-const tabJoinBtn = document.getElementById("tabJoinBtn");
-const createRoomForm = document.getElementById("createRoomForm");
-const joinRoomForm = document.getElementById("joinRoomForm");
+const $ = (id) => document.getElementById(id);
 
-const createUsername = document.getElementById("createUsername");
-const createRoomId = document.getElementById("createRoomId");
-const createMaxUsers = document.getElementById("createMaxUsers");
-const createPin = document.getElementById("createPin");
-const generatePinBtn = document.getElementById("generatePin");
-const createPinInfoBox = document.getElementById("createPinInfoBox");
-const createPinDisplay = document.getElementById("createPinDisplay");
-const createPinCountdown = document.getElementById("createPinCountdown");
-const submitCreateRoom = document.getElementById("submitCreateRoom");
+const tabCreateBtn = $("tabCreateBtn");
+const tabJoinBtn = $("tabJoinBtn");
+const createRoomForm = $("createRoomForm");
+const joinRoomForm = $("joinRoomForm");
 
-const joinUsername = document.getElementById("joinUsername");
-const joinRoomId = document.getElementById("joinRoomId");
-const joinPin = document.getElementById("joinPin");
-const submitJoinRoom = document.getElementById("submitJoinRoom");
+const createUsername = $("createUsername");
+const createRoomId = $("createRoomId");
+const createMaxUsers = $("createMaxUsers");
+const createPin = $("createPin");
+const generatePinBtn = $("generatePin");
+const createPinInfoBox = $("createPinInfoBox");
+const createPinDisplay = $("createPinDisplay");
+const createPinCountdown = $("createPinCountdown");
+const submitCreateRoom = $("submitCreateRoom");
 
-const lobby = document.getElementById("lobby");
-const chatRoom = document.getElementById("chatRoom");
-const messages = document.getElementById("messages");
-const error = document.getElementById("error");
-const connection = document.getElementById("connection");
+const joinUsername = $("joinUsername");
+const joinRoomId = $("joinRoomId");
+const joinPin = $("joinPin");
+const submitJoinRoom = $("submitJoinRoom");
+
+const lobby = $("lobby");
+const chatRoom = $("chatRoom");
+const messages = $("messages");
+const error = $("error");
+const connection = $("connection");
 
 let socket = null;
 let joined = false;
 let currentUsername = "";
+let currentClientId = null;
 let sharedCryptoKey = null;
+let pendingPin = "";
 let reconnectTimer = null;
 let countdownTimer = null;
-const cryptoAvailable = window.isSecureContext
-    && window.crypto
-    && window.crypto.subtle
-    && window.crypto.getRandomValues;
+let pendingTimer = null;
+let pendingButton = null;
+let fatalBlocked = false;
+let messageChain = Promise.resolve();
 
-function requireSecureCrypto() {
-    if (cryptoAvailable) return true;
+/* ---------- Status & tombol "sedang memproses" ---------- */
 
-    error.textContent = "Enkripsi E2EE memerlukan HTTPS. Buka alamat HTTPS Tailscale (Tailscale Serve), lalu muat ulang halaman.";
-    return false;
+function showStatus(message, isError = true) {
+    error.textContent = message;
+    error.style.color = isError ? "" : "#087f74";
 }
 
-if (!cryptoAvailable) requireSecureCrypto();
+function startPending(button) {
+    endPending();
+    pendingButton = button;
+    button.dataset.label = button.textContent;
+    button.textContent = "Memproses...";
+    button.disabled = true;
+
+    pendingTimer = setTimeout(() => {
+        endPending();
+        showStatus("Server tidak merespons. Periksa koneksi Tailscale lalu coba lagi.");
+    }, 10000);
+}
+
+function endPending() {
+    clearTimeout(pendingTimer);
+    if (pendingButton) {
+        if (pendingButton.dataset.label) {
+            pendingButton.textContent = pendingButton.dataset.label;
+        }
+        pendingButton.disabled = false;
+        pendingButton = null;
+    }
+}
+
+// Error JS apa pun sekarang tampil di layar, bukan diam-diam hilang di console
+window.addEventListener("error", (e) => {
+    endPending();
+    showStatus("Terjadi error di aplikasi: " + (e.message || "tidak diketahui"));
+});
+window.addEventListener("unhandledrejection", (e) => {
+    endPending();
+    const reason = e.reason && e.reason.message ? e.reason.message : String(e.reason);
+    showStatus("Terjadi error di aplikasi: " + reason);
+});
+
+if (typeof sjcl === "undefined") {
+    showStatus("Library enkripsi (sjcl.js) gagal dimuat. Pastikan file web/sjcl.js ada.");
+}
+
+/* ---------- Tab ---------- */
 
 tabCreateBtn.onclick = () => {
     tabCreateBtn.classList.add("active");
     tabJoinBtn.classList.remove("active");
     createRoomForm.classList.remove("hidden");
     joinRoomForm.classList.add("hidden");
-    error.textContent = "";
+    showStatus("");
 };
 
 tabJoinBtn.onclick = () => {
@@ -57,64 +100,54 @@ tabJoinBtn.onclick = () => {
     tabCreateBtn.classList.remove("active");
     joinRoomForm.classList.remove("hidden");
     createRoomForm.classList.add("hidden");
-    error.textContent = "";
+    showStatus("");
 };
 
-async function deriveRoomKey(rId, rPin) {
-    const encoder = new TextEncoder();
-    const keyMaterial = await crypto.subtle.importKey(
-        "raw",
-        encoder.encode(`${rId}:${rPin}`),
-        { name: "PBKDF2" },
-        false,
-        ["deriveKey"]
-    );
+/* ---------- Kripto (SJCL) ---------- */
 
-    return crypto.subtle.deriveKey(
-        {
-            name: "PBKDF2",
-            salt: encoder.encode("KnaafChat-E2EE-Salt-2026"),
-            iterations: 100000,
-            hash: "SHA-256"
-        },
-        keyMaterial,
-        { name: "AES-GCM", length: 256 },
-        false,
-        ["encrypt", "decrypt"]
+function deriveRoomKey(rId, rPin) {
+    return sjcl.misc.pbkdf2(
+        `${rId}:${rPin}`,
+        "KnaafChat-E2EE-Salt-2026",
+        100000,
+        256
     );
 }
 
 async function encryptMessage(plainText) {
-    const encoder = new TextEncoder();
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const encryptedBuffer = await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv: iv },
-        sharedCryptoKey,
-        encoder.encode(plainText)
+    const iv = window.crypto.getRandomValues(new Uint32Array(3));
+    const ivBits = Array.from(iv, (n) => n | 0);
+    const encryptedBits = sjcl.mode.gcm.encrypt(
+        new sjcl.cipher.aes(sharedCryptoKey),
+        sjcl.codec.utf8String.toBits(plainText),
+        ivBits,
+        [],
+        128
     );
 
     return {
-        iv: btoa(String.fromCharCode(...iv)),
-        ciphertext: btoa(String.fromCharCode(...new Uint8Array(encryptedBuffer)))
+        iv: sjcl.codec.base64.fromBits(ivBits),
+        ciphertext: sjcl.codec.base64.fromBits(encryptedBits)
     };
 }
 
 async function decryptMessage(ciphertextB64, ivB64) {
     try {
-        const iv = Uint8Array.from(atob(ivB64), c => c.charCodeAt(0));
-        const ciphertext = Uint8Array.from(atob(ciphertextB64), c => c.charCodeAt(0));
-
-        const decryptedBuffer = await crypto.subtle.decrypt(
-            { name: "AES-GCM", iv: iv },
-            sharedCryptoKey,
-            ciphertext
+        const decryptedBits = sjcl.mode.gcm.decrypt(
+            new sjcl.cipher.aes(sharedCryptoKey),
+            sjcl.codec.base64.toBits(ciphertextB64),
+            sjcl.codec.base64.toBits(ivB64),
+            [],
+            128
         );
 
-        return new TextDecoder().decode(decryptedBuffer);
+        return sjcl.codec.utf8String.fromBits(decryptedBits);
     } catch (e) {
         return "[Gagal mendekripsi pesan: Kunci E2EE tidak cocok]";
     }
 }
+
+/* ---------- Countdown PIN ---------- */
 
 function startPinCountdown(secondsRemaining) {
     clearInterval(countdownTimer);
@@ -139,12 +172,24 @@ function startPinCountdown(secondsRemaining) {
     }, 1000);
 }
 
+/* ---------- WebSocket ---------- */
+
+function resetToLobby() {
+    joined = false;
+    currentUsername = "";
+    currentClientId = null;
+    sharedCryptoKey = null;
+    chatRoom.classList.add("hidden");
+    lobby.classList.remove("hidden");
+}
+
 function connect() {
     clearTimeout(reconnectTimer);
 
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const ws = new WebSocket(`${protocol}//${location.host}/ws`);
     socket = ws;
+    connection.textContent = "Connecting...";
 
     ws.onopen = () => {
         if (ws !== socket) return;
@@ -155,84 +200,121 @@ function connect() {
         if (ws !== socket) return;
         connection.textContent = "Disconnected";
 
+        const wasPending = !!pendingButton;
+        endPending();
+
         if (joined) {
-            joined = false;
-            sharedCryptoKey = null;
-            chatRoom.classList.add("hidden");
-            lobby.classList.remove("hidden");
-            error.textContent = "Koneksi terputus.";
+            resetToLobby();
+            showStatus("Koneksi terputus.");
+        } else if (wasPending && !fatalBlocked) {
+            showStatus("Koneksi ke server terputus. Mencoba menyambung lagi...");
         }
 
-        reconnectTimer = setTimeout(connect, 2000);
+        // Kalau server menolak karena IP bukan Tailscale, jangan reconnect terus-menerus
+        if (!fatalBlocked) {
+            reconnectTimer = setTimeout(connect, 2000);
+        }
     };
 
-    ws.onmessage = async (event) => {
-        if (ws !== socket) return;
+    ws.onmessage = (event) => {
+        // Proses pesan satu per satu agar urutannya tidak tertukar
+        messageChain = messageChain
+            .then(() => handleServerMessage(ws, event))
+            .catch((e) => {
+                endPending();
+                showStatus("Gagal memproses data dari server: " + (e && e.message ? e.message : e));
+            });
+    };
+}
 
-        let data;
+async function handleServerMessage(ws, event) {
+    if (ws !== socket) return;
+
+    let data;
+    try {
+        data = JSON.parse(event.data);
+    } catch (e) {
+        return;
+    }
+
+    if (data.type === "error") {
+        endPending();
+        showStatus(data.message);
+        if (data.fatal) {
+            fatalBlocked = true;
+        }
+        return;
+    }
+
+    if (data.type === "pin_info") {
+        endPending();
+        showStatus("");
+        createPinInfoBox.classList.remove("hidden");
+        createPinDisplay.value = data.pin;
+        createPin.value = data.pin;
+        startPinCountdown(data.remaining);
+        return;
+    }
+
+    if (data.type === "joined") {
+        endPending();
+        showStatus("Menyiapkan kunci enkripsi...", false);
+
+        // Beri waktu browser menampilkan teks sebelum PBKDF2 (berat) berjalan
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
         try {
-            data = JSON.parse(event.data);
+            sharedCryptoKey = deriveRoomKey(data.room_id, pendingPin);
         } catch (e) {
+            send({ action: "leave" });
+            resetToLobby();
+            showStatus("Kunci E2EE tidak dapat dibuat: " + (e && e.message ? e.message : e));
             return;
         }
 
-        if (data.type === "error") {
-            error.textContent = data.message;
-        }
+        joined = true;
+        currentUsername = data.username;
+        currentClientId = data.client_id;
 
-        if (data.type === "pin_info") {
-            createPinInfoBox.classList.remove("hidden");
-            createPinDisplay.value = data.pin;
-            createPin.value = data.pin;
-            startPinCountdown(data.remaining);
-        }
+        lobby.classList.add("hidden");
+        chatRoom.classList.remove("hidden");
 
-        if (data.type === "joined") {
-            joined = true;
-            currentUsername = data.username;
+        $("roomTitle").textContent = `Room: ${data.room_id} (Maks. ${data.limit})`;
+        messages.innerHTML = "";
+        showStatus("");
 
-            const activePin = createRoomForm.classList.contains("hidden") ? joinPin.value.trim() : createPin.value.trim();
+        addSystem(`Berhasil masuk ke room ${data.room_id}. Terlindungi E2EE.`);
+        return;
+    }
 
-            try {
-                sharedCryptoKey = await deriveRoomKey(data.room_id, activePin);
-            } catch (e) {
-                send({ action: "leave" });
-                joined = false;
-                currentUsername = "";
-                sharedCryptoKey = null;
-                error.textContent = "Kunci E2EE tidak dapat dibuat. Pastikan halaman dibuka melalui HTTPS Tailscale, lalu coba lagi.";
-                return;
-            }
+    if (data.type === "message") {
+        if (!joined) return;
+        const plainText = await decryptMessage(data.ciphertext, data.iv);
+        const isMine = data.sender_id === currentClientId;
+        addMessage(data.username, plainText, data.timestamp, isMine);
+        return;
+    }
 
-            lobby.classList.add("hidden");
-            chatRoom.classList.remove("hidden");
-
-            document.getElementById("roomTitle").textContent = `Room: ${data.room_id} (Maks. ${data.limit})`;
-            messages.innerHTML = "";
-            error.textContent = "";
-
-            addSystem(`Berhasil masuk ke room ${data.room_id}. Terlindungi E2EE.`);
-        }
-
-        if (data.type === "message") {
-            const plainText = await decryptMessage(data.ciphertext, data.iv);
-            const isMine = data.username === currentUsername;
-            addMessage(data.username, plainText, data.timestamp, isMine);
-        }
-
-        if (data.type === "system") {
-            addSystem(data.message);
-        }
-    };
+    if (data.type === "system") {
+        if (!joined) return;
+        addSystem(data.message);
+    }
 }
 
 function send(data) {
     if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify(data));
-    } else {
-        error.textContent = "Server belum terhubung.";
+        return true;
     }
+    showStatus(
+        fatalBlocked
+            ? "Server menolak koneksi ini (bukan IP Tailscale). Buka lewat alamat 100.x.x.x milik server."
+            : "Belum terhubung ke server. Sedang mencoba menyambung ulang..."
+    );
+    return false;
 }
+
+/* ---------- Tampilan pesan ---------- */
 
 function addMessage(name, message, timestamp, isMine) {
     const item = document.createElement("div");
@@ -275,76 +357,131 @@ function addSystem(message) {
     messages.scrollTop = messages.scrollHeight;
 }
 
-createPinDisplay.onclick = () => {
+/* ---------- Tombol-tombol ---------- */
+
+async function copyPin() {
     createPinDisplay.select();
-    navigator.clipboard.writeText(createPinDisplay.value);
+    let ok = false;
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(createPinDisplay.value);
+            ok = true;
+        }
+    } catch (e) { /* lanjut ke fallback */ }
+
+    if (!ok) {
+        // Di HTTP (Tailscale tanpa HTTPS) navigator.clipboard tidak tersedia
+        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    }
+
     const oldText = createPinCountdown.textContent;
-    createPinCountdown.textContent = "PIN berhasil disalin!";
+    createPinCountdown.textContent = ok ? "PIN berhasil disalin!" : "Tekan lama / blok PIN lalu salin manual.";
     setTimeout(() => { createPinCountdown.textContent = oldText; }, 1500);
-};
+}
+
+createPinDisplay.onclick = copyPin;
 
 generatePinBtn.onclick = () => {
-    error.textContent = "";
-    send({
-        action: "get_pin",
-        room_id: createRoomId.value.trim()
-    });
+    showStatus("");
+    const roomId = createRoomId.value.trim();
+    if (!roomId) {
+        showStatus("Isi Nama / ID Room dulu sebelum generate PIN.");
+        return;
+    }
+    if (send({ action: "get_pin", room_id: roomId })) {
+        startPending(generatePinBtn);
+    }
 };
 
 submitCreateRoom.onclick = () => {
-    if (!requireSecureCrypto()) return;
+    showStatus("");
 
-    error.textContent = "";
-    send({
+    const roomId = createRoomId.value.trim();
+    const pin = createPin.value.trim();
+    const maxUsers = parseInt(createMaxUsers.value, 10);
+
+    if (!roomId) {
+        showStatus("Isi Nama / ID Room dulu.");
+        return;
+    }
+    if (!/^\d{6}$/.test(pin)) {
+        showStatus("PIN harus 6 digit. Klik 'Generate PIN' dulu.");
+        return;
+    }
+    if (!Number.isInteger(maxUsers) || maxUsers < 2 || maxUsers > 10) {
+        showStatus("Kapasitas room harus antara 2 hingga 10 orang.");
+        return;
+    }
+
+    pendingPin = pin;
+    if (send({
         action: "join",
         is_creator: true,
         username: createUsername.value.trim(),
-        room_id: createRoomId.value.trim(),
-        max_users: parseInt(createMaxUsers.value, 10),
-        pin: createPin.value.trim()
-    });
+        room_id: roomId,
+        max_users: maxUsers,
+        pin: pin
+    })) {
+        startPending(submitCreateRoom);
+    }
 };
 
 submitJoinRoom.onclick = () => {
-    if (!requireSecureCrypto()) return;
+    showStatus("");
 
-    error.textContent = "";
-    send({
+    const roomId = joinRoomId.value.trim();
+    const pin = joinPin.value.trim();
+
+    if (!roomId) {
+        showStatus("Isi ID Room tujuan dulu.");
+        return;
+    }
+    if (!/^\d{6}$/.test(pin)) {
+        showStatus("PIN harus 6 digit angka.");
+        return;
+    }
+
+    pendingPin = pin;
+    if (send({
         action: "join",
         is_creator: false,
         username: joinUsername.value.trim(),
-        room_id: joinRoomId.value.trim(),
-        pin: joinPin.value.trim()
-    });
+        room_id: roomId,
+        pin: pin
+    })) {
+        startPending(submitJoinRoom);
+    }
 };
 
-document.getElementById("messageForm").onsubmit = async (event) => {
+$("messageForm").onsubmit = async (event) => {
     event.preventDefault();
-    const input = document.getElementById("messageInput");
+    const input = $("messageInput");
     const plainText = input.value.trim();
 
     if (!plainText || !joined || !sharedCryptoKey) return;
 
-    const encrypted = await encryptMessage(plainText);
-    send({
-        action: "message",
-        ciphertext: encrypted.ciphertext,
-        iv: encrypted.iv
-    });
-
-    input.value = "";
+    try {
+        const encrypted = await encryptMessage(plainText);
+        if (send({
+            action: "message",
+            ciphertext: encrypted.ciphertext,
+            iv: encrypted.iv
+        })) {
+            input.value = "";
+        }
+    } catch (e) {
+        addSystem("Pesan gagal dienkripsi: " + (e && e.message ? e.message : e));
+    }
 };
 
-document.getElementById("leaveRoom").onclick = () => {
+$("leaveRoom").onclick = () => {
     if (socket && socket.readyState === WebSocket.OPEN) {
         send({ action: "leave" });
         socket.close();
     }
 
-    joined = false;
-    sharedCryptoKey = null;
-    chatRoom.classList.add("hidden");
-    lobby.classList.remove("hidden");
+    resetToLobby();
+    fatalBlocked = false;
     connect();
 };
 
