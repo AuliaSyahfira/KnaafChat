@@ -30,6 +30,19 @@ let currentUsername = "";
 let sharedCryptoKey = null;
 let reconnectTimer = null;
 let countdownTimer = null;
+const cryptoAvailable = window.isSecureContext
+    && window.crypto
+    && window.crypto.subtle
+    && window.crypto.getRandomValues;
+
+function requireSecureCrypto() {
+    if (cryptoAvailable) return true;
+
+    error.textContent = "Enkripsi E2EE memerlukan HTTPS. Buka alamat HTTPS Tailscale (Tailscale Serve), lalu muat ulang halaman.";
+    return false;
+}
+
+if (!cryptoAvailable) requireSecureCrypto();
 
 tabCreateBtn.onclick = () => {
     tabCreateBtn.classList.add("active");
@@ -180,10 +193,16 @@ function connect() {
 
             const activePin = createRoomForm.classList.contains("hidden") ? joinPin.value.trim() : createPin.value.trim();
 
-            sharedCryptoKey = await deriveRoomKey(
-                data.room_id,
-                activePin
-            );
+            try {
+                sharedCryptoKey = await deriveRoomKey(data.room_id, activePin);
+            } catch (e) {
+                send({ action: "leave" });
+                joined = false;
+                currentUsername = "";
+                sharedCryptoKey = null;
+                error.textContent = "Kunci E2EE tidak dapat dibuat. Pastikan halaman dibuka melalui HTTPS Tailscale, lalu coba lagi.";
+                return;
+            }
 
             lobby.classList.add("hidden");
             chatRoom.classList.remove("hidden");
@@ -273,6 +292,8 @@ generatePinBtn.onclick = () => {
 };
 
 submitCreateRoom.onclick = () => {
+    if (!requireSecureCrypto()) return;
+
     error.textContent = "";
     send({
         action: "join",
@@ -285,6 +306,8 @@ submitCreateRoom.onclick = () => {
 };
 
 submitJoinRoom.onclick = () => {
+    if (!requireSecureCrypto()) return;
+
     error.textContent = "";
     send({
         action: "join",
