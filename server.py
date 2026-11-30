@@ -85,7 +85,6 @@ async def websocket_handler(request):
                     await send_json(ws, {"type": "error", "message": "Nama/ID Room wajib diisi untuk melihat PIN."})
                     continue
 
-                # Tombol Lihat/Generate PIN memaksa generate PIN acak baru & reset timer
                 new_pin = pin_manager.force_rotate_pin(room_id)
                 await send_json(ws, {
                     "type": "pin_info",
@@ -111,7 +110,6 @@ async def websocket_handler(request):
                     joined_room_id = None
                     clients.pop(ws, None)
 
-                # Jika creator membuat room baru, tentukan kapasitas (2-10)
                 if is_creator:
                     try:
                         requested_limit = int(data.get("max_users", 3))
@@ -181,8 +179,6 @@ async def websocket_handler(request):
 
                 info = clients[ws]
                 timestamp = datetime.now().strftime("%H:%M")
-
-                print(f"[E2EE Relay] {info['username']} -> {ciphertext[:28]}...")
 
                 await broadcast(
                     info["room_id"],
