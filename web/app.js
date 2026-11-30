@@ -13,11 +13,13 @@ const generatePinBtn = $("generatePin");
 const createPinInfoBox = $("createPinInfoBox");
 const createPinDisplay = $("createPinDisplay");
 const createPinCountdown = $("createPinCountdown");
+const createPassphrase = $("createPassphrase");
 const submitCreateRoom = $("submitCreateRoom");
 
 const joinUsername = $("joinUsername");
 const joinRoomId = $("joinRoomId");
 const joinPin = $("joinPin");
+const joinPassphrase = $("joinPassphrase");
 const submitJoinRoom = $("submitJoinRoom");
 
 const lobby = $("lobby");
@@ -32,14 +34,13 @@ let currentUsername = "";
 let currentClientId = null;
 let sharedCryptoKey = null;
 let pendingPin = "";
+let pendingPassphrase = "";
 let reconnectTimer = null;
 let countdownTimer = null;
 let pendingTimer = null;
 let pendingButton = null;
 let fatalBlocked = false;
 let messageChain = Promise.resolve();
-
-/* ---------- Status & tombol "sedang memproses" ---------- */
 
 function showStatus(message, isError = true) {
     error.textContent = message;
@@ -70,7 +71,6 @@ function endPending() {
     }
 }
 
-// Error JS apa pun sekarang tampil di layar, bukan diam-diam hilang di console
 window.addEventListener("error", (e) => {
     endPending();
     showStatus("Terjadi error di aplikasi: " + (e.message || "tidak diketahui"));
@@ -84,8 +84,6 @@ window.addEventListener("unhandledrejection", (e) => {
 if (typeof sjcl === "undefined") {
     showStatus("Library enkripsi (sjcl.js) gagal dimuat. Pastikan file web/sjcl.js ada.");
 }
-
-/* ---------- Tab ---------- */
 
 tabCreateBtn.onclick = () => {
     tabCreateBtn.classList.add("active");
@@ -103,15 +101,8 @@ tabJoinBtn.onclick = () => {
     showStatus("");
 };
 
-/* ---------- Kripto (SJCL) ---------- */
-
-function deriveRoomKey(rId, rPin) {
-    return sjcl.misc.pbkdf2(
-        `${rId}:${rPin}`,
-        "KnaafChat-E2EE-Salt-2026",
-        100000,
-        256
-    );
+function deriveRoomKey(rId, passphrase) {
+    return sjcl.misc.pbkdf2(passphrase, "KnaafChat-E2EE-v2:" + rId, 100000, 256);
 }
 
 async function encryptMessage(plainText) {
@@ -147,8 +138,6 @@ async function decryptMessage(ciphertextB64, ivB64) {
     }
 }
 
-/* ---------- Countdown PIN ---------- */
-
 function startPinCountdown(secondsRemaining) {
     clearInterval(countdownTimer);
     let remaining = secondsRemaining;
@@ -171,8 +160,6 @@ function startPinCountdown(secondsRemaining) {
         }
     }, 1000);
 }
-
-/* ---------- WebSocket ---------- */
 
 function resetToLobby() {
     joined = false;
@@ -210,14 +197,12 @@ function connect() {
             showStatus("Koneksi ke server terputus. Mencoba menyambung lagi...");
         }
 
-        // Kalau server menolak karena IP bukan Tailscale, jangan reconnect terus-menerus
         if (!fatalBlocked) {
             reconnectTimer = setTimeout(connect, 2000);
         }
     };
 
     ws.onmessage = (event) => {
-        // Proses pesan satu per satu agar urutannya tidak tertukar
         messageChain = messageChain
             .then(() => handleServerMessage(ws, event))
             .catch((e) => {
@@ -260,11 +245,10 @@ async function handleServerMessage(ws, event) {
         endPending();
         showStatus("Menyiapkan kunci enkripsi...", false);
 
-        // Beri waktu browser menampilkan teks sebelum PBKDF2 (berat) berjalan
         await new Promise((resolve) => setTimeout(resolve, 50));
 
         try {
-            sharedCryptoKey = deriveRoomKey(data.room_id, pendingPin);
+            sharedCryptoKey = deriveRoomKey(data.room_id, pendingPassphrase);
         } catch (e) {
             send({ action: "leave" });
             resetToLobby();
@@ -275,6 +259,7 @@ async function handleServerMessage(ws, event) {
         joined = true;
         currentUsername = data.username;
         currentClientId = data.client_id;
+        pendingPassphrase = "";
 
         lobby.classList.add("hidden");
         chatRoom.classList.remove("hidden");
@@ -313,8 +298,6 @@ function send(data) {
     );
     return false;
 }
-
-/* ---------- Tampilan pesan ---------- */
 
 function addMessage(name, message, timestamp, isMine) {
     const item = document.createElement("div");
@@ -357,8 +340,6 @@ function addSystem(message) {
     messages.scrollTop = messages.scrollHeight;
 }
 
-/* ---------- Tombol-tombol ---------- */
-
 async function copyPin() {
     createPinDisplay.select();
     let ok = false;
@@ -367,10 +348,9 @@ async function copyPin() {
             await navigator.clipboard.writeText(createPinDisplay.value);
             ok = true;
         }
-    } catch (e) { /* lanjut ke fallback */ }
+    } catch (e) { }
 
     if (!ok) {
-        // Di HTTP (Tailscale tanpa HTTPS) navigator.clipboard tidak tersedia
         try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
     }
 
@@ -398,6 +378,7 @@ submitCreateRoom.onclick = () => {
 
     const roomId = createRoomId.value.trim();
     const pin = createPin.value.trim();
+    const passphrase = createPassphrase.value;
     const maxUsers = parseInt(createMaxUsers.value, 10);
 
     if (!roomId) {
@@ -408,12 +389,17 @@ submitCreateRoom.onclick = () => {
         showStatus("PIN harus 6 digit. Klik 'Generate PIN' dulu.");
         return;
     }
+    if (passphrase.length < 8) {
+        showStatus("Kata sandi room minimal 8 karakter.");
+        return;
+    }
     if (!Number.isInteger(maxUsers) || maxUsers < 2 || maxUsers > 10) {
         showStatus("Kapasitas room harus antara 2 hingga 10 orang.");
         return;
     }
 
     pendingPin = pin;
+    pendingPassphrase = passphrase;
     if (send({
         action: "join",
         is_creator: true,
@@ -431,6 +417,7 @@ submitJoinRoom.onclick = () => {
 
     const roomId = joinRoomId.value.trim();
     const pin = joinPin.value.trim();
+    const passphrase = joinPassphrase.value;
 
     if (!roomId) {
         showStatus("Isi ID Room tujuan dulu.");
@@ -440,8 +427,13 @@ submitJoinRoom.onclick = () => {
         showStatus("PIN harus 6 digit angka.");
         return;
     }
+    if (!passphrase) {
+        showStatus("Isi kata sandi room dari pembuat room.");
+        return;
+    }
 
     pendingPin = pin;
+    pendingPassphrase = passphrase;
     if (send({
         action: "join",
         is_creator: false,
