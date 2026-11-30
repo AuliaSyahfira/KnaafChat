@@ -15,4 +15,3 @@
 
 **KnaafChat — Connecting Privately, Communicating Securely.**
 
-E2EE menggunakan SJCL lokal (`web/sjcl.js`), sehingga tetap bekerja saat aplikasi diakses melalui HTTP di jaringan Tailscale tanpa mengirim data ke layanan eksternal. Lisensinya disertakan di `web/SJCL-LICENSE.txt`.

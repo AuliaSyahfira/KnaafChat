@@ -32,6 +32,8 @@ let socket = null;
 let joined = false;
 let currentUsername = "";
 let currentClientId = null;
+// ID acak milik tab ini. Ikut dienkripsi di dalam pesan, jadi hanya anggota room yang bisa melihatnya.
+const myTag = Array.from(window.crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 let sharedCryptoKey = null;
 let pendingPin = "";
 let pendingPassphrase = "";
@@ -108,9 +110,11 @@ function deriveRoomKey(rId, passphrase) {
 async function encryptMessage(plainText) {
     const iv = window.crypto.getRandomValues(new Uint32Array(3));
     const ivBits = Array.from(iv, (n) => n | 0);
+    // Bungkus teks bersama ID pengirim, lalu enkripsi keduanya.
+    const payload = JSON.stringify({ s: myTag, t: plainText });
     const encryptedBits = sjcl.mode.gcm.encrypt(
         new sjcl.cipher.aes(sharedCryptoKey),
-        sjcl.codec.utf8String.toBits(plainText),
+        sjcl.codec.utf8String.toBits(payload),
         ivBits,
         [],
         128
@@ -274,8 +278,19 @@ async function handleServerMessage(ws, event) {
 
     if (data.type === "message") {
         if (!joined) return;
-        const plainText = await decryptMessage(data.ciphertext, data.iv);
-        const isMine = data.sender_id === currentClientId;
+        const decrypted = await decryptMessage(data.ciphertext, data.iv);
+
+        // Buka bungkusan: kalau isinya {s, t} maka s = ID pengirim, t = teks pesan.
+        let plainText = decrypted;
+        let isMine = false;
+        try {
+            const parsed = JSON.parse(decrypted);
+            if (parsed && typeof parsed === "object" && typeof parsed.t === "string") {
+                plainText = parsed.t;
+                isMine = parsed.s === myTag;
+            }
+        } catch (e) { }
+
         addMessage(data.username, plainText, data.timestamp, isMine);
         return;
     }
@@ -303,11 +318,9 @@ function addMessage(name, message, timestamp, isMine) {
     const item = document.createElement("div");
     item.className = `message ${isMine ? "sent" : "received"}`;
 
-    if (!isMine) {
-        const author = document.createElement("strong");
-        author.textContent = name;
-        item.appendChild(author);
-    }
+    const author = document.createElement("strong");
+    author.textContent = name;
+    item.appendChild(author);
 
     const content = document.createElement("div");
     content.textContent = message;
@@ -319,13 +332,6 @@ function addMessage(name, message, timestamp, isMine) {
     const timeSpan = document.createElement("span");
     timeSpan.textContent = timestamp || "";
     meta.appendChild(timeSpan);
-
-    if (isMine) {
-        const tickSpan = document.createElement("span");
-        tickSpan.className = "ticks";
-        tickSpan.textContent = "✓✓";
-        meta.appendChild(tickSpan);
-    }
 
     item.appendChild(meta);
     messages.appendChild(item);
