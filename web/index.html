@@ -24,19 +24,16 @@
             <h2>Welcome to KnaafChat</h2>
             <p>Pilih mode untuk mulai percakapan terenkripsi.</p>
 
-            <!-- TAB NAVIGASI -->
             <div class="tab-buttons">
                 <button type="button" id="tabCreateBtn" class="tab-btn active">Buat Room Baru</button>
                 <button type="button" id="tabJoinBtn" class="tab-btn">Masuk ke Room</button>
             </div>
 
-            <!-- FORM 1: BUAT ROOM BARU (ADMIN) -->
+            <!-- FORM 1: BUAT ROOM BARU -->
             <div id="createRoomForm" class="tab-content">
                 <input type="text" id="createUsername" placeholder="Nama pengguna" maxlength="24">
-                
                 <input type="text" id="createRoomId" placeholder="Nama / ID Room (contoh: kelompok8)" maxlength="32">
                 
-                <!-- Kolom input ketik manual kapasitas (2 - 10) -->
                 <div class="input-group-label">
                     <label for="createMaxUsers">Kapasitas Maksimal Pengguna (2 - 10):</label>
                     <input type="number" id="createMaxUsers" min="2" max="10" value="3">
@@ -58,9 +55,7 @@
             <!-- FORM 2: MASUK KE ROOM ORANG LAIN -->
             <div id="joinRoomForm" class="tab-content hidden">
                 <input type="text" id="joinUsername" placeholder="Nama pengguna" maxlength="24">
-                
                 <input type="text" id="joinRoomId" placeholder="ID Room tujuan" maxlength="32">
-                
                 <input type="text" id="joinPin" placeholder="Masukkan PIN 6 digit" maxlength="6" inputmode="numeric">
 
                 <button type="button" id="submitJoinRoom" class="primary-btn">Masuk Room</button>
