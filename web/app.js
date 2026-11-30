@@ -31,7 +31,6 @@ let sharedCryptoKey = null;
 let reconnectTimer = null;
 let countdownTimer = null;
 
-// Tab Switching
 tabCreateBtn.onclick = () => {
     tabCreateBtn.classList.add("active");
     tabJoinBtn.classList.remove("active");
@@ -48,7 +47,6 @@ tabJoinBtn.onclick = () => {
     error.textContent = "";
 };
 
-// --- E2EE (Web Crypto API) ---
 async function deriveRoomKey(rId, rPin) {
     const encoder = new TextEncoder();
     const keyMaterial = await crypto.subtle.importKey(
@@ -105,7 +103,6 @@ async function decryptMessage(ciphertextB64, ivB64) {
     }
 }
 
-// --- TIMER PIN ---
 function startPinCountdown(secondsRemaining) {
     clearInterval(countdownTimer);
     let remaining = secondsRemaining;
@@ -113,7 +110,7 @@ function startPinCountdown(secondsRemaining) {
     const updateText = () => {
         const mins = Math.floor(remaining / 60);
         const secs = remaining % 60;
-        createPinCountdown.textContent = `Berlaku ${mins}m ${secs < 10 ? "0" : ""}${secs}d lagi`;
+        createPinCountdown.textContent = `Berlaku ${mins}m ${secs < 10 ? "0" : ""}${secs}s lagi`;
     };
 
     updateText();
@@ -129,7 +126,6 @@ function startPinCountdown(secondsRemaining) {
     }, 1000);
 }
 
-// --- WEBSOCKET ---
 function connect() {
     clearTimeout(reconnectTimer);
 
@@ -174,7 +170,7 @@ function connect() {
         if (data.type === "pin_info") {
             createPinInfoBox.classList.remove("hidden");
             createPinDisplay.value = data.pin;
-            createPin.value = data.pin; // otomatis isi kolom pin
+            createPin.value = data.pin;
             startPinCountdown(data.remaining);
         }
 
@@ -260,7 +256,6 @@ function addSystem(message) {
     messages.scrollTop = messages.scrollHeight;
 }
 
-// Copy PIN
 createPinDisplay.onclick = () => {
     createPinDisplay.select();
     navigator.clipboard.writeText(createPinDisplay.value);
@@ -269,7 +264,6 @@ createPinDisplay.onclick = () => {
     setTimeout(() => { createPinCountdown.textContent = oldText; }, 1500);
 };
 
-// Generate PIN
 generatePinBtn.onclick = () => {
     error.textContent = "";
     send({
@@ -278,7 +272,6 @@ generatePinBtn.onclick = () => {
     });
 };
 
-// Buat Room Baru
 submitCreateRoom.onclick = () => {
     error.textContent = "";
     send({
@@ -291,7 +284,6 @@ submitCreateRoom.onclick = () => {
     });
 };
 
-// Masuk Room Orang Lain
 submitJoinRoom.onclick = () => {
     error.textContent = "";
     send({
@@ -303,7 +295,6 @@ submitJoinRoom.onclick = () => {
     });
 };
 
-// Kirim Pesan E2EE
 document.getElementById("messageForm").onsubmit = async (event) => {
     event.preventDefault();
     const input = document.getElementById("messageInput");
@@ -321,7 +312,6 @@ document.getElementById("messageForm").onsubmit = async (event) => {
     input.value = "";
 };
 
-// Keluar Room
 document.getElementById("leaveRoom").onclick = () => {
     if (socket && socket.readyState === WebSocket.OPEN) {
         send({ action: "leave" });
