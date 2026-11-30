@@ -15,12 +15,4 @@
 
 **KnaafChat — Connecting Privately, Communicating Securely.**
 
-## Menjalankan melalui HTTPS Tailscale
-
-Browser hanya mengaktifkan Web Crypto (yang diperlukan untuk E2EE) pada halaman aman. Untuk akses dari perangkat lain, jalankan server seperti biasa di port `8000`, lalu pada mesin server aktifkan Tailscale Serve:
-
-```powershell
-tailscale serve --bg 8000
-```
-
-Buka URL HTTPS Tailscale yang ditampilkan oleh perintah tersebut, bukan alamat IP Tailscale dengan `http://`. Jika halaman dibuka melalui HTTP, aplikasi akan menjelaskan bahwa E2EE tidak tersedia dan mencegah room dibuat tanpa enkripsi yang berfungsi.
+E2EE menggunakan SJCL lokal (`web/sjcl.js`), sehingga tetap bekerja saat aplikasi diakses melalui HTTP di jaringan Tailscale tanpa mengirim data ke layanan eksternal. Lisensinya disertakan di `web/SJCL-LICENSE.txt`.
