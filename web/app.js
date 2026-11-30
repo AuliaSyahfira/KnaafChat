@@ -406,7 +406,8 @@ submitCreateRoom.onclick = () => {
         username: createUsername.value.trim(),
         room_id: roomId,
         max_users: maxUsers,
-        pin: pin
+        pin: pin,
+        passphrase: passphrase
     })) {
         startPending(submitCreateRoom);
     }
@@ -439,7 +440,8 @@ submitJoinRoom.onclick = () => {
         is_creator: false,
         username: joinUsername.value.trim(),
         room_id: roomId,
-        pin: pin
+        pin: pin,
+        passphrase: passphrase
     })) {
         startPending(submitJoinRoom);
     }
